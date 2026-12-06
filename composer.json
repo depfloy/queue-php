@@ -1,0 +1,30 @@
+{
+    "name": "depfloy/queue",
+    "description": "Reports Laravel queue depth and job outcomes to the Depfloy queue manager.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["laravel", "queue", "monitoring", "depfloy"],
+    "require": {
+        "php": "^8.2",
+        "illuminate/console": "^10.0|^11.0|^12.0|^13.0",
+        "illuminate/contracts": "^10.0|^11.0|^12.0|^13.0",
+        "illuminate/queue": "^10.0|^11.0|^12.0|^13.0",
+        "illuminate/support": "^10.0|^11.0|^12.0|^13.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Depfloy\\Queue\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Depfloy\\Queue\\QueueServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable"
+}

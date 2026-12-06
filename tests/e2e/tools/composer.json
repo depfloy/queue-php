@@ -1,0 +1,11 @@
+{
+    "name": "depfloy/queue-e2e-tools",
+    "description": "Test-only: JSON schema validator used by run.sh",
+    "license": "MIT",
+    "require": {
+        "opis/json-schema": "^2.3"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

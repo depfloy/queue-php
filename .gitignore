@@ -1,0 +1,4 @@
+vendor/
+composer.lock
+tests/e2e/results/*
+!tests/e2e/results/.gitkeep
