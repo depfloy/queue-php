@@ -3,7 +3,17 @@
     "description": "Reports Laravel queue depth and job outcomes to the Depfloy queue manager.",
     "type": "library",
     "license": "MIT",
-    "keywords": ["laravel", "queue", "monitoring", "depfloy"],
+    "keywords": [
+        "laravel",
+        "queue",
+        "monitoring",
+        "depfloy"
+    ],
+    "homepage": "https://github.com/depfloy/queue-php",
+    "support": {
+        "issues": "https://github.com/depfloy/queue-php/issues",
+        "source": "https://github.com/depfloy/queue-php"
+    },
     "require": {
         "php": "^8.2",
         "illuminate/console": "^10.0|^11.0|^12.0|^13.0",
