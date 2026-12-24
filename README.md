@@ -138,16 +138,16 @@ cached config. A value in the real process environment wins over it.
 
 The end-to-end test (`tests/e2e/run.sh`) creates a new Laravel app, installs this package from
 the local path, starts Redis in a throwaway Docker container and uses SQLite for the database
-driver. Results are written to `tests/e2e/results/`.
+driver; the failed jobs checks also run on PostgreSQL and MySQL containers. Results are written to `tests/e2e/results/`.
 
-Passed on macOS (arm64), 2026-12-05:
+Passed on macOS (arm64), 2026-12-24, with version 0.2.0:
 
 | Laravel | PHP |
 |---|---|
 | 10.50.5 | 8.2.35 |
 | 11.57.2 | 8.2.35 |
-| 12.75.0 | 8.2.35, 8.4.27 |
-| 13.45.0 | 8.5.12, 8.6.0RC3 |
+| 12.78.0 | 8.4.27 |
+| 13.49.0 | 8.5.12 |
 
 Laravel 10 and 11 are end-of-life and Composer refuses to install them by default because of
 open security advisories; the test installs them with `ALLOW_INSECURE=1`. The package works on
