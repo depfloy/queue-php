@@ -66,6 +66,34 @@ Legend: **[E2E]** asserted by run.sh, **[manual]** checked by reading framework 
 | D6 | Linux behaves differently from macOS (EAGAIN vs ENOBUFS, `max_dgram_qlen`) | [not covered by run.sh] the E2E runs on the host OS. `tests/e2e/linux-sender.sh` runs the sender alone in a `php:cli` container |
 | D7 | Path longer than `sun_path` (104/108 bytes) | [manual] connect fails, treated like a missing socket. The E2E uses a short `/tmp` path |
 
+## F. Failed jobs command (`depfloy:queue-failed`)
+
+| # | Failure | Check |
+|---|---------|-------|
+| F1 | An exception message or payload leaks into `list` | [E2E] sentinel is in every failed payload and message; absent from every `list` line. The schema forbids extra keys |
+| F2 | `exception` holds more than the class: the message, or the innermost class of a chain (PHP prints the previous exception first) | [E2E] plain, chained and hostile-`__toString()` jobs; the outer class is reported, unrecognisable text gives `null` |
+| F3 | Paging skips or repeats a job (rows added or removed between pages), or orders by `failed_at` and splits ties | [E2E] walk all pages with a new failure and a delete in between; ids are unique, order is newest first, last page has `next:null` |
+| F4 | A filter is ignored, applied after paging (short or empty pages with a cursor), or `--job` matches a name that only starts the same or appears in the job's arguments | [E2E] each filter alone and combined; `--job` for a prefix of a real name and for a name present only inside a payload |
+| F5 | `list` loads every payload: hundreds of thousands of rows exhaust memory | [E2E] 20,000 rows with 20 KB payloads (about 400 MB) under `memory_limit=128M`: list, `--job` list and bulk selection all answer |
+| F6 | `failed_at`, `since`, `until` shifted by the app timezone | [E2E] app timezone set to Asia/Tokyo: `failed_at` is within the test's own clock window and the boundaries are inclusive |
+| F7 | `id` is the row number while `queue:retry` expects the uuid (or the reverse) | [E2E] ids from `list` are given to `queue:retry` itself on `database-uuids`, `database` and `file` |
+| F8 | `show` returns the payload without `--payload`, or an empty key | [E2E] key absent without the flag, present with it; `message` and `trace` filled |
+| F9 | Oversized `message` / `trace` / `payload`, or a cut inside a multibyte character breaks the JSON | [E2E] job with a 40 KB multibyte message and a 200 KB argument; byte limits asserted |
+| F10 | Retry deletes the record before the push, so a failed push loses the job | [E2E] retry to a Redis port nobody listens on: job in `failed`, record still there |
+| F11 | Retry pushes to a connection that keeps nothing (`sync`, `null`, `deferred`, `background`: `pushRaw()` does nothing) and then deletes the record | [E2E] record with connection `sync`: refused, record still there |
+| F12 | Retry keeps the used-up attempts or an expired `retryUntil`, or skips `JobRetryRequested` | [E2E] Redis job (attempts live in the payload) and a `retryUntil` job succeed after retry; a listener logs the event once per job |
+| F13 | Retry uses the default connection or queue | [E2E] job failed on `database:reports` while the default is redis; it lands back on `database:reports` |
+| F14 | Unknown id reported as done (DynamoDB and null `forget()` always return true), or MySQL reads `12abc` as 12 | [E2E] unknown ids in `missing` for retry and forget; `<real id>abc` on the integer store. The MySQL coercion itself is [manual]: the returned id is compared with the given one |
+| F15 | The same id twice is queued twice | [E2E] `retry <id> <id>` gives `done:1` and one queued job |
+| F16 | Bulk is unbounded, or a job that fails again during the bulk is retried again | [E2E] 1,001 rows: first call `done:1000, more:true`, second `done:1`. Ids are read before the first retry, oldest first |
+| F17 | A retry with no target empties the store (`forget`, `forget --job=`, `retry all`) | [E2E] all `invalid arguments` or `missing`; count unchanged |
+| F18 | Bad arguments print Symfony's text instead of JSON | [E2E] unknown action, unknown option, `--limit=0`, `--limit=201`, `--since=x`, broken cursor, id plus `--job`: one JSON line, exit 1 |
+| F19 | Store that keeps nothing reported as empty | [E2E] `QUEUE_FAILED_DRIVER=null`: `supported:false`, `not kept` |
+| F20 | Store down: a stack trace, credentials in the text, or an empty list | [E2E] MySQL DSN with a sentinel password on a closed port, and a missing table: `store unavailable`; sentinel on neither stdout nor stderr |
+| F21 | The per-database SQL (`substr`, `instr`, `strpos`, `charindex`) is wrong on one engine | [E2E] sqlite in `run.sh`; PostgreSQL and MySQL in `failed-databases.sh`. SQL Server is [not covered] |
+| F22 | DynamoDB: only the first 1 MB query page is listed | [not covered] that is what the framework's `all()` returns; stated in the README |
+| F23 | Two retries of one id at the same moment queue it twice | [manual] same as `queue:retry`: the record is deleted after the push, so nothing is lost |
+
 ## E. Test harness hygiene
 
 | # | Failure | Check |
