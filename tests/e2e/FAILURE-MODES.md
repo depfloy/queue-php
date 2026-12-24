@@ -90,7 +90,7 @@ Legend: **[E2E]** asserted by run.sh, **[manual]** checked by reading framework 
 | F18 | Bad arguments print Symfony's text instead of JSON | [E2E] unknown action, unknown option, `--limit=0`, `--limit=201`, `--since=x`, broken cursor, id plus `--job`: one JSON line, exit 1 |
 | F19 | Store that keeps nothing reported as empty | [E2E] `QUEUE_FAILED_DRIVER=null`: `supported:false`, `not kept` |
 | F20 | Store down: a stack trace, credentials in the text, or an empty list | [E2E] MySQL DSN with a sentinel password on a closed port, and a missing table: `store unavailable`; sentinel on neither stdout nor stderr |
-| F21 | The per-database SQL (`substr`, `instr`, `strpos`, `charindex`) is wrong on one engine | [E2E] sqlite in `run.sh`; PostgreSQL and MySQL in `failed-databases.sh`. SQL Server is [not covered] |
+| F21 | The per-database SQL (`substr`, `instr`, `strpos`, `charindex`) is wrong on one engine | [E2E] the same checks on sqlite, PostgreSQL and MySQL. SQL Server is [not covered] |
 | F22 | DynamoDB: only the first 1 MB query page is listed | [not covered] that is what the framework's `all()` returns; stated in the README |
 | F23 | Two retries of one id at the same moment queue it twice | [manual] same as `queue:retry`: the record is deleted after the push, so nothing is lost |
 
