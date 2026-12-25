@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Test-only assertions for run.sh. Every subcommand prints "ok: ..." or "FAIL: ..." lines and
  * exits 1 when anything failed.
  *
- *   check.php schema   <file>                    every line is a JSON object valid against v1
+ *   check.php schema   <file>                    every line is a JSON object valid against E2E_SCHEMA_ID
  *   check.php snapshot <file> <expect.json>      rows of the LAST snapshot line match
  *   check.php events   <file> <expect.json>      exact multiset of job|outcome|attempt (+ details)
  *   check.php absent   <needle> <file>...        needle appears in none of the files
@@ -49,9 +49,10 @@ switch ($cmd) {
         exit(0);
 
     case 'schema':
-        $schemaFile = getenv('E2E_SCHEMA');
+        $schemaId = getenv('E2E_SCHEMA_ID');
+        $schemaFile = getenv('E2E_SCHEMA_DIR') . '/' . basename($schemaId);
         $validator = new Validator();
-        $validator->resolver()->registerFile('https://depfloy.com/schemas/queues/v1.schema.json', $schemaFile);
+        $validator->resolver()->registerFile($schemaId, $schemaFile);
         $all = lines($argv[2]);
         $invalid = 0;
 
@@ -64,7 +65,7 @@ switch ($cmd) {
                 continue;
             }
 
-            $result = $validator->validate($data, 'https://depfloy.com/schemas/queues/v1.schema.json');
+            $result = $validator->validate($data, $schemaId);
 
             if (! $result->isValid()) {
                 $err = json_encode((new ErrorFormatter())->format($result->error(), false));
@@ -76,7 +77,7 @@ switch ($cmd) {
         if (count($all) === 0) {
             bad(basename($argv[2]) . ': no lines to validate');
         } elseif ($invalid === 0) {
-            ok(count($all) . ' line(s) of ' . basename($argv[2]) . ' valid against protocol/v1.schema.json');
+            ok(count($all) . ' line(s) of ' . basename($argv[2]) . ' valid against protocol/' . basename($schemaId));
         }
         break;
 

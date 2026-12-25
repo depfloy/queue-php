@@ -25,6 +25,10 @@ class E2ePushCommand extends Command
             $job = new $class((string) $this->option('secret'), (int) $this->option('sleep'));
             $job->onConnection($this->option('connection'))->onQueue($this->option('queue'));
 
+            if (property_exists($job, 'padding')) {
+                $job->padding = str_repeat('aé', 70_000);
+            }
+
             if ($delay > 0) {
                 $job->delay($delay);
             }

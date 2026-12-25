@@ -13,7 +13,12 @@
 #   ALLOW_INSECURE=1  let composer install framework versions with open security advisories
 #                   (needed for Laravel 10 and 11, which are end-of-life). Throwaway app only.
 #
-# Creates only: one temp dir under /tmp, one Redis container (random non-default port).
+#   DATABASES       engines for the failed jobs phase besides sqlite (default "pgsql mysql"; empty skips)
+#   ONLY=failed     run only the setup and the failed jobs phase
+#   CONTAINER_PREFIX  name prefix of the Redis container
+#
+# Creates only: one temp dir under /tmp, one Redis container, one PostgreSQL and one MySQL
+# container (dq-failed-*), all on random ports of 127.0.0.1.
 # Never reads or writes any other database, Redis or container. Every artisan call runs under
 # `env -i` so the caller's environment cannot point the app at a real service.
 
@@ -38,7 +43,8 @@ WORK="$(mktemp -d /tmp/dqphp-XXXXXX)"   # short: unix socket paths are limited t
 APP="$WORK/app"
 SOCK="$WORK/s.sock"
 DB_FILE="$APP/database/database.sqlite"
-CONTAINER="depfloy-queue-e2e-$RUN_ID"
+CONTAINER="${CONTAINER_PREFIX:-depfloy-queue-e2e}-$RUN_ID"
+DB_CONTAINERS=()
 RESULTS="$HERE/results"
 LOG="$RESULTS/$RUN_ID-laravel$LARAVEL_TAG-php$PHP_VERSION.log"
 mkdir -p "$RESULTS"
@@ -63,7 +69,7 @@ check() {
 checker() {
   local desc="$1"; shift
   local out
-  out="$(E2E_TOOLS="$WORK/tools" E2E_SCHEMA="$PKG_DIR/protocol/v1.schema.json" "$PHP_BIN" "$FIX/check.php" "$@")"
+  out="$(E2E_TOOLS="$WORK/tools" E2E_SCHEMA_ID="${E2E_SCHEMA_ID:-https://depfloy.com/schemas/queues/v1.schema.json}" E2E_SCHEMA_DIR="$PKG_DIR/protocol" "$PHP_BIN" "$FIX/check.php" "$@")"
   local rc=$?
   echo "$out" | sed 's/^/      /'
   if [ $rc -eq 0 ]; then pass "$desc"; else fail "$desc"; fi
@@ -77,7 +83,7 @@ cleanup() {
   if [ "${KEEP:-0}" = "1" ]; then
     echo "KEEP=1: left $WORK and container $CONTAINER"
   else
-    docker rm -f "$CONTAINER" >/dev/null 2>&1
+    docker rm -f "$CONTAINER" ${DB_CONTAINERS[@]+"${DB_CONTAINERS[@]}"} >/dev/null 2>&1
     rm -rf "$WORK"
   fi
 }
@@ -219,8 +225,8 @@ EOF
 touch "$DB_FILE"
 
 composer_app config repositories.depfloy \
-  "{\"type\":\"path\",\"url\":\"$PKG_DIR\",\"options\":{\"symlink\":false,\"versions\":{\"depfloy/queue\":\"0.1.0\"}}}"
-composer_app require depfloy/queue:0.1.0 -q --no-interaction || { echo "composer require failed"; exit 2; }
+  "{\"type\":\"path\",\"url\":\"$PKG_DIR\",\"options\":{\"symlink\":false,\"versions\":{\"depfloy/queue\":\"0.2.0\"}}}"
+composer_app require depfloy/queue:0.2.0 -q --no-interaction || { echo "composer require failed"; exit 2; }
 art key:generate --force >/dev/null
 
 if ! ls "$APP/database/migrations" | grep create_jobs_table >/dev/null; then
@@ -246,6 +252,7 @@ check "migrations run on the temp sqlite file" sh -c "cd '$APP' && env -i HOME='
 check "package auto-discovered (command listed, nothing published)" sh -c "env -i HOME='$HOME' PATH='$PATH' '$PHP_BIN' '$APP/artisan' list | grep -q 'depfloy:queue-stats'"
 check "no package config published into the app" test ! -e "$APP/config/depfloy-queue.php"
 
+if [ "${ONLY:-}" != "failed" ]; then
 # ---------------------------------------------------------------------------------------------
 section "snapshot counts (B1 B3 B4 B8 B9 B10 B11)"
 art e2e:push OkJob --connection=redis --count=7 >/dev/null
@@ -514,6 +521,10 @@ check "send with socket absent costs < 100 us ($US_ABSENT)" lt100 "$US_ABSENT"
 check "send with socket refused costs < 100 us ($US_REFUSED)" lt100 "$US_REFUSED"
 check "send with buffer full costs < 100 us ($US_FULL)" lt100 "$US_FULL"
 check "send with a reading receiver costs < 100 us ($US_READ)" lt100 "$US_READ"
+fi
+
+# ---------------------------------------------------------------------------------------------
+. "$HERE/failed-jobs.sh"
 
 # ---------------------------------------------------------------------------------------------
 section "result"

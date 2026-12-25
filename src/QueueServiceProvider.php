@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Depfloy\Queue;
 
+use Depfloy\Queue\Console\QueueFailedCommand;
 use Depfloy\Queue\Console\QueueStatsCommand;
 use Depfloy\Queue\Events\JobEventRecorder;
 use Depfloy\Queue\Stats\SnapshotCollector;
@@ -29,7 +30,7 @@ final class QueueServiceProvider extends ServiceProvider
             return;
         }
 
-        $this->commands([QueueStatsCommand::class]);
+        $this->commands([QueueStatsCommand::class, QueueFailedCommand::class]);
 
         $socket = $this->socketPath();
 

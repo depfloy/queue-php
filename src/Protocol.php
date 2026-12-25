@@ -16,10 +16,28 @@ final class Protocol
     public const RUNTIME = 'php';
 
     /** Version of this package, sent as `layer_version`. */
-    public const LAYER_VERSION = '0.1.0';
+    public const LAYER_VERSION = '0.2.0';
 
     /** Console command that prints queue snapshots. */
     public const COMMAND = 'depfloy:queue-stats';
+
+    /** Console command that lists, shows, retries and forgets failed jobs. */
+    public const FAILED_COMMAND = 'depfloy:queue-failed';
+
+    /** Page size of the failed jobs list: default and largest. */
+    public const FAILED_LIST_DEFAULT = 50;
+
+    public const FAILED_LIST_MAX = 200;
+
+    /** Most jobs one `retry --job` / `forget --job` handles. */
+    public const FAILED_BULK_MAX = 1000;
+
+    /** Byte limits of the `show` fields. */
+    public const FAILED_MESSAGE_BYTES = 4096;
+
+    public const FAILED_TRACE_BYTES = 65536;
+
+    public const FAILED_PAYLOAD_BYTES = 65536;
 
     /** Env var holding the unix datagram socket path for job events. */
     public const SOCKET_ENV = 'DEPFLOY_QUEUE_SOCKET';

@@ -4,14 +4,16 @@ Laravel package that lets the Depfloy queue manager see your queues. It works wi
 drivers Laravel ships (Redis, database, SQS, beanstalkd) because it reads sizes through
 Laravel's own queue classes.
 
-It does two things:
+It does three things:
 
 1. Adds the `php artisan depfloy:queue-stats` command, which prints queue sizes as one JSON
    line per snapshot.
 2. Inside `queue:work` processes, sends one small message per finished job attempt
    over a local unix datagram socket, if `DEPFLOY_QUEUE_SOCKET` is set.
+3. Adds the `php artisan depfloy:queue-failed` command, which lists, shows, retries and forgets
+   failed jobs, and answers in JSON.
 
-The format of both is the Depfloy Queues wire protocol v1 (revision 3). A JSON Schema for every
+The format of the first two is the Depfloy Queues wire protocol v1 (revision 3). A JSON Schema for every
 line and message is in [`protocol/v1.schema.json`](protocol/v1.schema.json). This file is the
 canonical copy; the Go and Rust layers keep byte-identical copies of it.
 
@@ -61,6 +63,38 @@ Laravel 12 and later provide these counts through `pendingSize()`, `delayedSize(
 package reads the same Redis keys and `jobs` table columns the framework uses, for the redis and
 database drivers only. sqs and beanstalkd on Laravel 10/11 report `supported: false`.
 
+## The failed jobs command
+
+```bash
+php artisan depfloy:queue-failed list --limit=50 --job='App\Jobs\SendInvoice' --since=1764950400
+php artisan depfloy:queue-failed show <id> [--payload]
+php artisan depfloy:queue-failed retry <id> <id>
+php artisan depfloy:queue-failed forget --job='App\Jobs\SendInvoice'
+```
+
+It runs only when someone calls it, and prints one JSON line. The schema is in
+[`protocol/failed-v1.schema.json`](protocol/failed-v1.schema.json); the Go and Rust layers keep
+byte-identical copies.
+
+- `list` is newest first and takes `--limit` (1-200, default 50), `--before` (the `next` value of
+  the previous page), `--job`, `--queue`, `--connection`, `--since` and `--until` (unix seconds,
+  inclusive). It gives id, job, connection, queue, exception class and time; never the exception
+  message or the payload.
+- `show` adds the message (up to 4 KB) and trace (up to 64 KB). The payload (up to 64 KB) comes
+  only with `--payload`.
+- `retry` does what `queue:retry` does: it resets the attempts, renews `retryUntil`, fires
+  `JobRetryRequested`, puts the job on its own connection and queue, then deletes the record. A
+  job that cannot be queued keeps its record and is reported in `failed`. Connections that hold
+  no jobs (`sync`, `deferred`, `background`, `null`) are refused.
+- `--job` with `retry` or `forget` handles up to 1000 jobs per call, oldest first; `"more": true`
+  means some are left.
+- Ids that do not exist are returned in `missing`. Wrong arguments, an unknown id in `show` and an
+  unreachable store print `{"type":"error"}` and exit with 1.
+
+It reads the store set in `queue.failed`. `database` and `database-uuids` are filtered and paged
+in SQL. `file` is read whole. `dynamodb` lists the first result page of the framework's own
+listing (up to 1 MB of records). With the `null` driver, `list` answers `"supported": false`.
+
 ## What is sent per job
 
 Only when `DEPFLOY_QUEUE_SOCKET` is set. Without it, the package registers no job listeners.
@@ -84,6 +118,9 @@ Jobs run by the `sync` driver are not reported.
 
 ## What is never sent
 
+This is about the snapshots and job messages. `depfloy:queue-failed show` prints the message and
+trace of one failed job, and its payload with `--payload`, to whoever runs it.
+
 - The job payload, its constructor arguments or any property of the job.
 - Exception messages and stack traces. Only the class name.
 - Error messages from queue connections, in snapshots. They go to stderr only.
@@ -101,16 +138,16 @@ cached config. A value in the real process environment wins over it.
 
 The end-to-end test (`tests/e2e/run.sh`) creates a new Laravel app, installs this package from
 the local path, starts Redis in a throwaway Docker container and uses SQLite for the database
-driver. Results are written to `tests/e2e/results/`.
+driver; the failed jobs checks also run on PostgreSQL and MySQL containers. Results are written to `tests/e2e/results/`.
 
-Passed on macOS (arm64), 2026-12-05:
+Passed on macOS (arm64), 2026-12-24, with version 0.2.0:
 
 | Laravel | PHP |
 |---|---|
 | 10.50.5 | 8.2.35 |
 | 11.57.2 | 8.2.35 |
-| 12.75.0 | 8.2.35, 8.4.27 |
-| 13.45.0 | 8.5.12, 8.6.0RC3 |
+| 12.78.0 | 8.4.27 |
+| 13.49.0 | 8.5.12 |
 
 Laravel 10 and 11 are end-of-life and Composer refuses to install them by default because of
 open security advisories; the test installs them with `ALLOW_INSECURE=1`. The package works on
